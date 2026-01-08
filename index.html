@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水豚君氣象站 🍊</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+
+        :root {
+            --capy-brown: #8B5E3C;
+            --capy-light: #F5E6D3;
+            --capy-orange: #FF9F1C;
+        }
+
+        body {
+            font-family: 'ZCOOL KuaiLe', 'Microsoft JhengHei', sans-serif;
+            background-color: #A7D676; /* 草地綠 */
+            background-image: radial-gradient(#8ebf5d 10%, transparent 10%);
+            background-size: 30px 30px;
+            color: var(--capy-brown);
+            min-height: 100vh;
+        }
+
+        .capy-card {
+            background: rgba(255, 255, 255, 0.9);
+            border: 6px solid var(--capy-brown);
+            border-radius: 40px;
+            box-shadow: 10px 10px 0px rgba(139, 94, 60, 0.3);
+        }
+
+        .main-weather {
+            background: var(--capy-light);
+            border: 4px dashed var(--capy-brown);
+        }
+
+        .weather-icon {
+            font-size: 5rem;
+            display: inline-block;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(5deg); }
+        }
+
+        .loading-dots:after {
+            content: '.';
+            animation: dots 1.5s steps(5, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60% { content: '...'; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <div class="capy-card w-full max-w-md p-6 relative overflow-hidden">
+        <div class="text-center mb-6">
+            <h1 class="text-3xl font-bold">🍊 水豚君氣象站</h1>
+            <p id="city-name" class="text-xl mt-1 opacity-80">載入中<span class="loading-dots"></span></p>
+        </div>
+
+        <div id="current-weather" class="main-weather rounded-3xl p-6 mb-6 text-center hidden">
+            <div id="main-time-tag" class="bg-[#FF9F1C] text-white px-4 py-1 rounded-full inline-block text-sm mb-2 font-bold">
+                當前時段
+            </div>
+            <div id="main-period" class="text-2xl font-bold mb-2"></div>
+            <div id="main-icon" class="weather-icon my-4">☁️</div>
+            <div id="main-temp" class="text-5xl font-bold mb-2">--°C</div>
+            <div id="main-desc" class="text-xl mb-2">--</div>
+            <div class="flex justify-around mt-4 text-sm font-bold border-t border-amber-200 pt-4">
+                <div>💧 降雨 <span id="main-rain">--%</span></div>
+                <div>✨ <span id="main-comfort">--</span></div>
+            </div>
+        </div>
+
+        <div id="future-forecast" class="space-y-3">
+            </div>
+
+        <div class="text-center mt-6 text-4xl">
+            🦫 💤 🍊
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://nutc-web-vic-peng.zeabur.app/api/weather/kaohsiung';
+
+        async function fetchWeather() {
+            try {
+                const response = await fetch(API_URL);
+                const result = await response.json();
+                if (result.success) {
+                    renderWeather(result.data);
+                }
+            } catch (error) {
+                console.error('資料串接失敗:', error);
+                document.getElementById('city-name').innerText = '訊號被水豚咬斷了 😭';
+            }
+        }
+
+        function getPeriodName(dateStr) {
+            const hour = new Date(dateStr).getHours();
+            if (hour >= 5 && hour < 12) return "早晨時段";
+            if (hour >= 12 && hour < 18) return "下午時段";
+            return "夜晚時段";
+        }
+
+        function getWeatherIcon(weather) {
+            if (weather.includes('晴')) return '☀️';
+            if (weather.includes('雲')) return '☁️';
+            if (weather.includes('雨')) return '🌧️';
+            if (weather.includes('雷')) return '⚡';
+            return '🐾';
+        }
+
+        function renderWeather(data) {
+            document.getElementById('city-name').innerText = `📍 ${data.city}`;
+            const forecasts = data.forecasts;
+
+            // --- 渲染主時段 (第一個) ---
+            const main = forecasts[0];
+            document.getElementById('current-weather').classList.remove('hidden');
+            document.getElementById('main-period').innerText = getPeriodName(main.startTime);
+            document.getElementById('main-icon').innerText = getWeatherIcon(main.weather);
+            document.getElementById('main-temp').innerText = `${main.minTemp} - ${main.maxTemp}`;
+            document.getElementById('main-desc').innerText = main.weather;
+            document.getElementById('main-rain').innerText = main.rain;
+            document.getElementById('main-comfort').innerText = main.comfort;
+
+            // --- 渲染未來時段 (後兩個) ---
+            const futureContainer = document.getElementById('future-forecast');
+            futureContainer.innerHTML = ''; // 清空
+
+            forecasts.slice(1).forEach(item => {
+                const period = getPeriodName(item.startTime);
+                const icon = getWeatherIcon(item.weather);
+                
+                const html = `
+                    <div class="flex items-center justify-between bg-white/50 p-4 rounded-2xl border-2 border-amber-100 hover:bg-white/80 transition-all">
+                        <div class="flex items-center gap-3">
+                            <span class="text-3xl">${icon}</span>
+                            <div>
+                                <div class="font-bold">${period}</div>
+                                <div class="text-xs opacity-70">${item.weather}</div>
+                            </div>
+                        </div>
+                        <div class="text-right font-bold">
+                            <div class="text-lg">${item.minTemp}~${item.maxTemp}</div>
+                            <div class="text-xs text-blue-500">💧 ${item.rain}</div>
+                        </div>
+                    </div>
+                `;
+                futureContainer.innerHTML += html;
+            });
+        }
+
+        // 初始化
+        fetchWeather();
+    </script>
+</body>
+</html>
